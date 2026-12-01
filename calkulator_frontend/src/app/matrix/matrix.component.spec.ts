@@ -126,7 +126,7 @@ describe('MatrixComponent', () => {
     enterValue('ordin0', '4');
 
     expect(inputSoundSpy).toHaveBeenCalledTimes(2);
-    expect(inputSoundSpy).toHaveBeenCalled();
+    expect(inputSoundSpy).toHaveBeenCalledWith(true);
   });
 
   it('does not play the input sound for deletions', () => {

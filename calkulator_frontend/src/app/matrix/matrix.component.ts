@@ -152,6 +152,15 @@ private blinkTimer?: any;
       control.updateValueAndValidity({ emitEvent: false });
     }
 
+    const inputEvent = event as InputEvent;
+    if (
+      inputEvent.inputType?.startsWith('insert')
+      && inputEvent.data !== null
+      && this.numericRe.test(normalized)
+    ) {
+      this.playPressSound(true);
+    }
+
     this.updatePreview(event, controlName);
   }
 
@@ -261,7 +270,10 @@ private blinkTimer?: any;
     }
 
     this.showPasteStatus(applied ? `Wklejono ${applied} wartości` : 'Nie znaleziono poprawnych liczb');
-    if (applied) this.focusGridCell(lastRow, lastColumn);
+    if (applied) {
+      this.playPressSound(true);
+      this.focusGridCell(lastRow, lastColumn);
+    }
     this.recalcEquationsFont();
   }
 
@@ -676,28 +688,46 @@ private ensureAudio(): AudioContext {
 }
 
 
-playPressSound(): void {
+playPressSound(inputTick = false): void {
   const now = performance.now();
-  if (now - this.lastPlay < 60) return;   // mały throttle
+  if (now - this.lastPlay < (inputTick ? 75 : 60)) return;   // mały throttle
   this.lastPlay = now;
 
-  const ctx = this.ensureAudio();
+  let ctx: AudioContext;
+  try {
+    ctx = this.ensureAudio();
+  } catch (error) {
+    console.warn('Audio feedback is unavailable:', error);
+    return;
+  }
   const mg = this.masterGain as GainNode; // po ensureAudio na pewno istnieje
 
   const t = ctx.currentTime;
+  const duration = inputTick ? 0.05 : 0.18;
 
   // obwiednia
   const env = ctx.createGain();
   env.gain.setValueAtTime(0.0001, t);
-  env.gain.linearRampToValueAtTime(0.28, t + 0.01);
-  env.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+  env.gain.linearRampToValueAtTime(inputTick ? 0.035 : 0.28, t + (inputTick ? 0.003 : 0.01));
+  env.gain.exponentialRampToValueAtTime(0.0001, t + duration);
 
   const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(1700, t);
+  lp.frequency.setValueAtTime(inputTick ? 1300 : 1700, t);
 
   env.connect(lp);
   lp.connect(mg);
+
+  if (inputTick) {
+    const tick = ctx.createOscillator();
+    tick.type = 'sine';
+    tick.frequency.setValueAtTime(740, t);
+    tick.frequency.exponentialRampToValueAtTime(560, t + duration);
+    tick.connect(env);
+    tick.start(t);
+    tick.stop(t + duration + 0.005);
+    return;
+  }
 
   const o1 = ctx.createOscillator();
   o1.type = 'triangle';
