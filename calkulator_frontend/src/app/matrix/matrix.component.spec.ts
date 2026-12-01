@@ -107,4 +107,40 @@ describe('MatrixComponent', () => {
     component.submitOrdinatesForm();
     expect(apiService.postOrdinatesData).not.toHaveBeenCalled();
   });
+
+  it('plays a quiet input sound for matrix coefficients and free terms', () => {
+    const inputSoundSpy = spyOn(component, 'playPressSound');
+    const enterValue = (controlName: string, value: string) => {
+      const input = document.createElement('input');
+      input.value = value;
+      const event = new Event('input') as InputEvent;
+      Object.defineProperties(event, {
+        target: { value: input },
+        inputType: { value: 'insertText' },
+        data: { value }
+      });
+      component.onNumericInput(event, controlName);
+    };
+
+    enterValue('cell0_0', '7');
+    enterValue('ordin0', '4');
+
+    expect(inputSoundSpy).toHaveBeenCalledTimes(2);
+    expect(inputSoundSpy).toHaveBeenCalled();
+  });
+
+  it('does not play the input sound for deletions', () => {
+    const inputSoundSpy = spyOn(component, 'playPressSound');
+    const input = document.createElement('input');
+    const event = new Event('input') as InputEvent;
+    Object.defineProperties(event, {
+      target: { value: input },
+      inputType: { value: 'deleteContentBackward' },
+      data: { value: null }
+    });
+
+    component.onNumericInput(event, 'cell0_0');
+
+    expect(inputSoundSpy).not.toHaveBeenCalled();
+  });
 });
